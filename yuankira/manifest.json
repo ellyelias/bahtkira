@@ -1,0 +1,16 @@
+{
+  "id": "/bahtkira/yuankira/",
+  "name": "YuanKira",
+  "short_name": "YuanKira",
+  "description": "Chinese yuan to Malaysian ringgit converter",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#db2777",
+  "theme_color": "#db2777",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

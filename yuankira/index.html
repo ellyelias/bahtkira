@@ -1,0 +1,905 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>YuanKira</title>
+<meta name="claude:search" content="YuanKira converts Chinese yuan (CNY, RMB) prices to Malaysian ringgit. Type a price, scan a price tag, translate Chinese signs and menus into Malay or English, listen to spoken Chinese, and keep a shopping list with a running total.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#db2777">
+<meta name="apple-mobile-web-app-title" content="YuanKira">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="description" content="Convert Chinese yuan to Malaysian ringgit: type, scan a price, translate Chinese, listen.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ellyelias.github.io/bahtkira/yuankira/">
+<meta property="og:title" content="YuanKira">
+<meta property="og:description" content="Chinese yuan to Malaysian ringgit. Type a price, scan a price tag, translate Chinese text and speech.">
+<meta property="og:image" content="https://ellyelias.github.io/bahtkira/yuankira/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<style>body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
+</head>
+<body>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+@font-face{font-family:"Bricolage Grotesque";src:url(fonts/bricolage.woff2) format("woff2");font-weight:200 800;font-display:swap}
+@font-face{font-family:"Plus Jakarta Sans";src:url(fonts/jakarta.woff2) format("woff2");font-weight:200 800;font-display:swap}
+/* Layout: one-column phone tool — rate strip, mode switch, big converter, running tally */
+:root{
+  --bg:#eef1f4; --surface:#ffffff; --ink:#18213a; --muted:#5d6680; --line:#d8dde7;
+  --gold:#e8a317; --gold-ink:#7a4f00; --gold-soft:#fdf1d6; --indigo:#26306b; --ok:#1f7a4d; --bad:#b3261e;
+  --display:"Bricolage Grotesque", "Arial Narrow", system-ui, sans-serif;
+  --body:"Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1424; --surface:#182036; --ink:#eef0f7; --muted:#9aa3bd; --line:#2a3452;
+  --gold:#f2b632; --gold-ink:#f8d27a; --gold-soft:#2c2614; --indigo:#a9b4ff; --ok:#5ccf93; --bad:#ff8a80; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1424; --surface:#182036; --ink:#eef0f7; --muted:#9aa3bd; --line:#2a3452;
+  --gold:#f2b632; --gold-ink:#f8d27a; --gold-soft:#2c2614; --indigo:#a9b4ff; --ok:#5ccf93; --bad:#ff8a80; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.45}
+.wrap{max-width:520px;margin:0 auto;padding-block:18px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.brand{font-family:var(--display);font-weight:800;font-size:1.75rem;letter-spacing:-.02em}
+.brand span{color:var(--gold)}
+.by{font-size:.78rem;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.rate{background:var(--indigo);color:#fff;border-radius:14px;padding:14px 16px;display:grid;gap:8px}
+:root[data-theme="dark"] .rate{color:#0f1424}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .rate{color:#0f1424}}
+.rate-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.rate-lbl{font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;opacity:.8}
+.rate-val{font-family:var(--display);font-weight:600;font-size:1.25rem;font-variant-numeric:tabular-nums}
+.rate button{background:transparent;color:inherit;border:1.5px solid currentColor;border-radius:999px;padding:6px 12px;font:600 .82rem var(--body);cursor:pointer;opacity:.9}
+.rate-edit{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:600}
+.rate-edit input{width:7.5em;padding:8px 10px;border-radius:8px;border:0;font:600 1.05rem var(--body);background:#fff;color:#18213a}
+.rate-note{font-size:.8rem;opacity:.85}
+.tabs{display:grid;grid-template-columns:repeat(2,1fr);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px}
+.tabs button{border:0;background:transparent;color:var(--muted);font:700 1rem var(--body);padding:12px 6px;border-radius:9px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--gold);color:#241800}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.field-lbl{font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+.cny-in{display:flex;align-items:center;gap:8px;border-bottom:2px solid var(--line);padding-bottom:6px}
+.cny-in:focus-within{border-color:var(--gold)}
+.sym{font-family:var(--display);font-size:2rem;color:var(--muted)}
+#cny{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font:800 2.6rem var(--display);font-variant-numeric:tabular-nums;outline:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:7px 13px;font:600 .9rem var(--body);cursor:pointer;font-variant-numeric:tabular-nums}
+.result{background:var(--gold-soft);border-radius:12px;padding:14px 16px}
+.myr{font-family:var(--display);font-weight:800;font-size:3rem;line-height:1.05;color:var(--gold-ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tip{font-size:.85rem;color:var(--muted)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.btn{flex:1;min-width:140px;border:0;border-radius:11px;padding:13px 14px;font:700 1rem var(--body);cursor:pointer;background:var(--ink);color:var(--surface)}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid var(--gold);outline-offset:2px}
+.shot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:2px dashed var(--line);border-radius:14px;padding:26px 14px;cursor:pointer;text-align:center;color:var(--muted)}
+.shot strong{color:var(--ink);font-size:1.05rem}
+.shot input{position:absolute;opacity:0;width:1px;height:1px}
+#preview{max-height:220px;border-radius:10px;object-fit:contain;align-self:center}
+.status{font-size:.92rem;color:var(--muted)}
+.status.err{color:var(--bad)}
+.hits{display:flex;flex-direction:column;gap:8px}
+.hit{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.hit .lbl{font-size:.88rem;color:var(--muted);min-width:0;overflow-wrap:anywhere}
+.hit .b{font-weight:700;font-variant-numeric:tabular-nums}
+.hit .r{font-family:var(--display);font-weight:800;font-size:1.6rem;color:var(--gold-ink);grid-row:span 2;text-align:right;font-variant-numeric:tabular-nums}
+.hit .acts{grid-column:1/-1;display:flex;gap:16px;flex-wrap:wrap}
+.hit button{border:0;background:transparent;color:var(--indigo);font:700 .88rem var(--body);padding:4px 0;cursor:pointer}
+.seg{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.seg .field-lbl{margin-right:4px}
+.seg button{border:1.5px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:7px 14px;font:600 .9rem var(--body);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.tr-list{display:flex;flex-direction:column;gap:8px}
+.tr{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.tr .th{font-size:.9rem;color:var(--muted);overflow-wrap:anywhere}
+.tr .tx{font-size:1.15rem;font-weight:700;overflow-wrap:anywhere}
+.tr .px{font-size:.9rem;color:var(--gold-ink);font-weight:700;font-variant-numeric:tabular-nums}
+.pack{display:flex;flex-direction:column;gap:10px}
+.pack progress{width:100%;height:10px;accent-color:var(--gold)}
+.tr .en{font-size:.92rem;overflow-wrap:anywhere}
+.tr .fd{align-self:flex-start;font-size:.88rem;font-weight:700;color:var(--bad)}
+#trPreview{max-height:220px;border-radius:10px;object-fit:contain;align-self:center}
+.mic{display:flex;align-items:center;justify-content:center;gap:12px;border:0;border-radius:16px;padding:22px 16px;background:var(--indigo);color:var(--surface);font:700 1.15rem var(--body);cursor:pointer}
+.mic-dot{width:16px;height:16px;border-radius:50%;background:var(--gold);flex:none}
+.mic[aria-pressed="true"]{background:var(--bad)}
+.mic[aria-pressed="true"] .mic-dot{background:#fff}
+@media (prefers-reduced-motion:no-preference){.mic[aria-pressed="true"] .mic-dot{animation:pulse 1.2s ease-in-out infinite}}
+@keyframes pulse{50%{transform:scale(1.5);opacity:.5}}
+.live{font-size:1.05rem;color:var(--muted);font-style:italic;overflow-wrap:anywhere}
+.linkbtn{align-self:flex-start;border:0;background:transparent;color:var(--muted);font:600 .88rem var(--body);cursor:pointer;padding:0}
+.cam{position:relative;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:3/4;max-height:62vh;max-width:100%}
+.cam video{width:100%;height:100%;object-fit:cover;display:block;transform-origin:50% 50%}
+.aim{position:absolute;left:10%;right:10%;top:32%;height:28%;border:3px solid var(--gold);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.cam-read{position:absolute;left:12px;right:12px;bottom:12px;background:rgba(15,20,36,.88);color:#fff;border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.cam-b{font-weight:600;font-variant-numeric:tabular-nums;opacity:.85}
+.cam-r{font-family:var(--display);font-weight:800;font-size:2rem;color:#f2b632;font-variant-numeric:tabular-nums}
+.cam-read.guess .cam-r{color:#c9cfdd}
+.zoom{display:flex;align-items:center;gap:10px}
+.zoom input{flex:1;min-width:0;accent-color:var(--gold)}
+.zbtn{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:700 1.4rem var(--body);cursor:pointer;flex:none}
+.zval{min-width:3.2em;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.cam-hint{position:absolute;left:12px;right:12px;top:12px;text-align:center;background:rgba(15,20,36,.8);color:#fff;border-radius:10px;padding:6px 10px;font-size:.9rem;font-weight:600}
+.list-head{display:flex;justify-content:space-between;align-items:baseline}
+.list-head h2{font-family:var(--display);font-size:1.25rem;margin:0}
+.list-head button{border:0;background:transparent;color:var(--muted);font:600 .85rem var(--body);cursor:pointer}
+ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+li{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+li .n{color:var(--muted);font-size:.9rem;min-width:0;overflow-wrap:anywhere}
+li .m{font-weight:700}
+li button{border:0;background:transparent;color:var(--muted);font-size:1.1rem;cursor:pointer;padding:2px 6px}
+.total{display:flex;justify-content:space-between;align-items:baseline;padding-top:8px;gap:10px;flex-wrap:wrap}
+.total .t-cny{color:var(--muted);font-variant-numeric:tabular-nums}
+.total .t-myr{font-family:var(--display);font-weight:800;font-size:1.9rem;font-variant-numeric:tabular-nums}
+.empty{color:var(--muted);font-size:.92rem}
+footer{text-align:center;font-size:.78rem;color:var(--muted)}
+@media (prefers-reduced-motion:no-preference){.myr,.hit{transition:color .2s}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="brand">Yuan<span>Kira</span></div>
+    <div class="by">Cikgu Suhaili</div>
+  </header>
+
+  <section class="rate" aria-label="Exchange rate">
+    <div class="rate-top">
+      <div>
+        <div class="rate-lbl">Rate in use</div>
+        <div class="rate-val" id="rateText">¥100 = RM 62.24</div>
+      </div>
+      <button id="editRate" type="button">Change rate</button>
+    </div>
+    <div class="rate-edit" id="rateBox" hidden>
+      <label for="rateIn">¥100 =&nbsp;RM</label>
+      <input id="rateIn" type="text" inputmode="decimal" autocomplete="off">
+      <button id="saveRate" type="button">Save</button>
+    </div>
+    <div class="rate-note" id="rateNote">Bank Negara middle rate, 23 Dec 2026. Money changers charge a little more, so tap Change rate and enter the rate you actually paid.</div>
+  </section>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tabType" aria-selected="true" aria-controls="paneType">Type price</button>
+    <button role="tab" id="tabScan" aria-selected="false" aria-controls="paneScan">Scan price</button>
+    <button role="tab" id="tabTr" aria-selected="false" aria-controls="paneTr">Translate</button>
+    <button role="tab" id="tabHear" aria-selected="false" aria-controls="paneHear">Listen</button>
+  </div>
+
+  <section class="card" id="paneType" role="tabpanel" aria-labelledby="tabType">
+    <div>
+      <label class="field-lbl" for="cny">Price in yuan</label>
+      <div class="cny-in"><span class="sym">¥</span><input id="cny" type="text" inputmode="decimal" autocomplete="off" value="88" aria-describedby="myrOut"></div>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="result">
+      <div class="field-lbl">In ringgit</div>
+      <div class="myr" id="myrOut">RM 54.77</div>
+    </div>
+    <div class="tip" id="tip"></div>
+    <div class="tip">Market prices are often per 斤 (jin), which is 500 g, not 1 kg.</div>
+    <div class="row">
+      <button class="btn" id="addType" type="button">Add to list</button>
+      <button class="btn ghost" id="clearType" type="button">Clear</button>
+    </div>
+  </section>
+
+  <section class="card" id="paneScan" role="tabpanel" aria-labelledby="tabScan" hidden>
+    <button type="button" class="mic" id="camBtn"><span class="mic-dot" aria-hidden="true"></span><span>Start live camera</span></button>
+    <div class="cam" id="cam" hidden>
+      <video id="camVideo" playsinline muted autoplay></video>
+      <div class="aim" aria-hidden="true"></div>
+      <div class="cam-hint" id="camHint" hidden>Too far — zoom in or move closer</div>
+      <div class="cam-read" id="camRead" aria-live="polite">
+        <span class="cam-b" id="camB">Point at a price</span>
+        <span class="cam-r" id="camR">RM —</span>
+      </div>
+    </div>
+    <div class="zoom" id="zoomBox" hidden>
+      <label for="zoom" class="field-lbl">Zoom</label>
+      <button type="button" class="zbtn" id="zoomOut" aria-label="Zoom out">−</button>
+      <input type="range" id="zoom" min="1" max="4" step="0.1" value="1">
+      <button type="button" class="zbtn" id="zoomIn" aria-label="Zoom in">+</button>
+      <span class="zval" id="zoomVal">1.0×</span>
+    </div>
+    <div class="row" id="camActions" hidden>
+      <button class="btn" id="camAdd" type="button" disabled>Add to list</button>
+      <button class="btn ghost" id="camStop" type="button">Stop camera</button>
+    </div>
+    <label class="shot" for="photo">
+      <input id="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment">
+      <strong>Take a photo instead</strong>
+      <span>Use this if the live camera does not work on your phone.</span>
+    </label>
+    <img id="preview" alt="Price tag photo" hidden>
+    <div class="status" id="scanStatus">Point the camera at a price and see it in ringgit straight away.</div>
+    <div class="hits" id="hits"></div>
+  </section>
+
+
+  <section class="card" id="paneTr" role="tabpanel" aria-labelledby="tabTr" hidden>
+    <div class="seg" role="group" aria-label="Translate to">
+      <span class="field-lbl">Translate to</span>
+      <button type="button" id="toMs" aria-pressed="true">Bahasa Melayu</button>
+      <button type="button" id="toEn" aria-pressed="false">English</button>
+    </div>
+    <div class="pack" id="pack">
+      <button type="button" class="btn" id="packBtn" hidden>Download translator</button>
+      <progress id="packBar" max="1" value="0" hidden></progress>
+      <div class="status" id="packInfo"></div>
+    </div>
+    <label class="shot" for="trPhoto">
+      <input id="trPhoto" type="file" accept="image/jpeg,image/png,image/webp" capture="environment">
+      <strong>Take a photo of Chinese text</strong>
+      <span>Menus, signs, food labels or notices. Shoot close and straight on.</span>
+    </label>
+    <img id="trPreview" alt="Photo of Chinese text" hidden>
+    <div class="status" id="trStatus">Chinese text in the photo is translated line by line.</div>
+    <div class="tr-list" id="trList"></div>
+  </section>
+
+  <section class="card" id="paneHear" role="tabpanel" aria-labelledby="tabHear" hidden>
+    <div class="seg" role="group" aria-label="Translate to">
+      <span class="field-lbl">Translate to</span>
+      <button type="button" id="hToMs" aria-pressed="true">Bahasa Melayu</button>
+      <button type="button" id="hToEn" aria-pressed="false">English</button>
+    </div>
+    <button type="button" class="mic" id="micBtn" aria-pressed="false">
+      <span class="mic-dot" aria-hidden="true"></span>
+      <span id="micLbl">Tap to start listening</span>
+    </button>
+    <div class="status" id="hearStatus">Point your phone at the person speaking Mandarin. What they say is written down and translated.</div>
+    <div class="live" id="liveZh" hidden></div>
+    <div class="tr-list" id="hearList"></div>
+    <button type="button" class="linkbtn" id="hearClear" hidden>Clear conversation</button>
+  </section>
+
+  <section class="card" aria-label="Shopping list">
+    <div class="list-head"><h2>Shopping list</h2><button id="clearList" type="button">Clear all</button></div>
+    <ul id="list"></ul>
+    <div class="empty" id="emptyList">Tap "Add to list" to total up today's spending.</div>
+    <div class="total"><span class="t-cny" id="totCny">¥0</span><span class="t-myr" id="totMyr">RM 0.00</span></div>
+  </section>
+
+  <footer>YuanKira · by Cikgu Suhaili<div id="offline"></div></footer>
+</div>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const store = {
+    get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
+    set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+  };
+  let rmPerYuan = Number(store.get("yk_rate", 0.6224)) || 0.6224;
+  let items = store.get("yk_list", []);
+  if(!Array.isArray(items)) items = [];
+
+  const fmtRM = n => "RM " + n.toLocaleString("en-MY",{minimumFractionDigits:2,maximumFractionDigits:2});
+  const fmtB = n => "¥" + n.toLocaleString("en-US",{maximumFractionDigits:2});
+  const toRM = b => b * rmPerYuan;
+  const parse = s => { const n = parseFloat(String(s).replace(/[^0-9.]/g,"")); return isFinite(n) ? n : 0; };
+
+  function renderRate(){
+    $("rateText").textContent = "¥100 = " + fmtRM(toRM(100));
+    $("rateIn").value = toRM(100).toFixed(2);
+  }
+  $("editRate").onclick = () => { $("rateBox").hidden = !$("rateBox").hidden; if(!$("rateBox").hidden) $("rateIn").focus(); };
+  function saveRate(){
+    let v = parse($("rateIn").value);
+    if(v > 2) v = v / 100;  // typed per ¥100; a figure such as 0.62 is per ¥1
+    if(v < 0.3 || v > 1.2){ $("rateNote").textContent = "That rate looks wrong. Enter how many ringgit ¥100 costs, e.g. 62.50."; return; }
+    rmPerYuan = v; store.set("yk_rate", v);
+    $("rateBox").hidden = true;
+    $("rateNote").textContent = "Rate saved. All prices now use ¥100 = RM" + (v*100).toFixed(2) + ".";
+    renderRate(); calc(); renderList(); rerenderHits();
+  }
+  $("saveRate").onclick = saveRate;
+  $("rateIn").addEventListener("keydown", e => { if(e.key === "Enter") saveRate(); });
+
+  // Typing mode
+  [10,20,50,100,200,500].forEach(v => {
+    const b = document.createElement("button");
+    b.className = "chip"; b.type = "button"; b.textContent = "¥" + v;
+    b.onclick = () => { $("cny").value = v; calc(); };
+    $("chips").append(b);
+  });
+  function calc(){
+    const b = parse($("cny").value);
+    $("myrOut").textContent = fmtRM(toRM(b));
+    const more = rmPerYuan >= 0.6 ? "a little more" : "a little less";
+    $("tip").textContent = b > 0
+      ? "Quick estimate: " + fmtB(b) + " × 0.6 = RM" + (b*0.6).toFixed(b < 20 ? 1 : 0) + ", the real price is " + more + "."
+      : "Quick mental maths: times 6, drop a zero. The real price is " + more + ".";
+  }
+  $("cny").addEventListener("input", calc);
+  $("cny").addEventListener("keydown", e => { if(e.key === "Enter") $("addType").click(); });
+  $("addType").onclick = () => { const b = parse($("cny").value); if(b > 0){ addItem(b, ""); } };
+  $("clearType").onclick = () => { $("cny").value = ""; calc(); $("cny").focus(); };
+
+  // List
+  function addItem(yuan, label){ items.push({yuan, label: label || ""}); store.set("yk_list", items); renderList(); }
+  function renderList(){
+    const ul = $("list"); ul.textContent = "";
+    let tot = 0;
+    items.forEach((it, i) => {
+      tot += it.yuan;
+      const li = document.createElement("li");
+      const n = document.createElement("span"); n.className = "n"; n.textContent = (it.label ? it.label + " · " : "") + fmtB(it.yuan);
+      const m = document.createElement("span"); m.className = "m"; m.textContent = fmtRM(toRM(it.yuan));
+      const x = document.createElement("button"); x.type = "button"; x.setAttribute("aria-label","Remove"); x.textContent = "×";
+      x.onclick = () => { items.splice(i,1); store.set("yk_list", items); renderList(); };
+      li.append(n, m, x); ul.append(li);
+    });
+    $("emptyList").hidden = items.length > 0;
+    $("clearList").hidden = items.length === 0;
+    $("totCny").textContent = "Total " + fmtB(tot);
+    $("totMyr").textContent = fmtRM(toRM(tot));
+  }
+  $("clearList").onclick = () => { items = []; store.set("yk_list", items); renderList(); };
+
+  // Tabs
+  function showTab(which){
+    const t = which === true ? "scan" : which === false ? "type" : which;
+    [["type","tabType","paneType"],["scan","tabScan","paneScan"],["tr","tabTr","paneTr"],["hear","tabHear","paneHear"]].forEach(([k,tb,pn]) => {
+      $(tb).setAttribute("aria-selected", String(k === t)); $(pn).hidden = k !== t;
+    });
+  }
+  $("tabType").onclick = () => showTab("type");
+  $("tabScan").onclick = () => showTab("scan");
+  $("tabTr").onclick = () => showTab("tr");
+  $("tabHear").onclick = () => showTab("hear");
+
+  // Scan mode
+  let sample = null, lastHits = [];
+  const status = (t, err) => { $("scanStatus").textContent = t; $("scanStatus").classList.toggle("err", !!err); };
+  if(window.claude && typeof window.claude.use === "function"){
+    window.claude.use("sample").then(async s => {
+      sample = s;
+      if(!s) return;
+      const caps = await s.limits().catch(() => null);
+      if(!caps || !caps.images) sample = null;
+    }).catch(() => {});
+  }
+  function rerenderHits(){
+    const box = $("hits"); box.textContent = "";
+    lastHits.forEach(h => {
+      const d = document.createElement("div"); d.className = "hit";
+      const l = document.createElement("div"); l.className = "lbl"; l.textContent = h.label || "Price";
+      const r = document.createElement("div"); r.className = "r"; r.textContent = fmtRM(toRM(h.yuan));
+      const b = document.createElement("div"); b.className = "b"; b.textContent = fmtB(h.yuan);
+      const add = document.createElement("button"); add.type = "button"; add.textContent = "+ Add to list";
+      add.onclick = () => { addItem(h.yuan, h.label); add.textContent = "Added ✓"; add.disabled = true; };
+      const fix = document.createElement("button"); fix.type = "button"; fix.textContent = "Fix number";
+      fix.onclick = () => { $("cny").value = h.yuan; calc(); showTab(false); $("cny").focus(); };
+      const acts = document.createElement("div"); acts.className = "acts"; acts.append(add, fix);
+      d.append(l, r, b, acts); box.append(d);
+    });
+  }
+  const msgFor = code => ({
+    not_granted: "Permission was not given, so the photo cannot be read. Use the Type tab.",
+    rate_limited: "Too many scans at once. Wait a moment and try again.",
+    image_rejected: "The photo could not be opened. Take a new one.",
+    session_expired: "Sign in to Claude again, then try again.",
+    invalid_json: "The price could not be read clearly. Move closer and try again."
+  })[code] || "Scan failed. Take the photo again.";
+
+  $("photo").addEventListener("change", async e => {
+    const f = e.target.files && e.target.files[0];
+    if(!f) return;
+    const url = URL.createObjectURL(f);
+    $("preview").src = url; $("preview").hidden = false;
+    lastHits = []; rerenderHits();
+    if(!sample){ await readOnPhone(f); e.target.value = ""; return; }
+    status("Reading the price…");
+    try{
+      const res = await sample.json(
+        'This is a photo of a price tag, menu or shelf label taken in China. Find every price shown in Chinese yuan (¥, 元, 块, CNY, RMB, or a plain number that is clearly a price). ' +
+        'Reply with only a JSON object: {"prices":[{"label":"short item name in English, or \\"\\" if unknown","yuan":123.5}]}. ' +
+        'Use the final selling price (if a discounted price is shown, use the discounted one and put "discounted price" in the label; 8折 means 20% off). If a price is per 斤 (500 g), put "per 500 g" in the label. Ignore weights, barcodes, dates and phone numbers. If no price is visible, reply {"prices":[]}.',
+        { images: f }
+      );
+      const list = (res && Array.isArray(res.prices) ? res.prices : [])
+        .map(p => ({ label: String(p.label || "").slice(0,60), yuan: Number(p.yuan) }))
+        .filter(p => isFinite(p.yuan) && p.yuan > 0).slice(0, 8);
+      lastHits = list; rerenderHits();
+      status(list.length ? "Found " + list.length + " price(s). Check they match the tag." : "No price found. Move closer to the price.", !list.length);
+    }catch(err){
+      status(msgFor(err && err.code), true);
+      if(err && (err.code === "not_granted" || err.code === "sampling_disabled" || err.code === "images_unavailable")) sample = null;
+    }
+    e.target.value = "";
+  });
+
+
+  // On-phone reader (works anywhere without Claude): Tesseract.js, digits only
+  const LIB = new URL("lib/", location.href).href;
+  const OCR = { workerPath: LIB + "worker.min.js", workerBlobURL: false, corePath: LIB.slice(0, -1), langPath: LIB.slice(0, -1), gzip: true, cacheMethod: "none" };
+  let ocrWorker = null;
+  function loadScript(src){ return new Promise((ok, bad) => { const t = document.createElement("script"); t.src = src; t.onload = ok; t.onerror = bad; document.head.append(t); }); }
+  async function getWorker(){
+    if(ocrWorker) return ocrWorker;
+    if(!window.Tesseract) await loadScript(LIB + "tesseract.min.js");
+    ocrWorker = await Tesseract.createWorker("eng", 1, OCR);
+    await ocrWorker.setParameters({ tessedit_pageseg_mode: "11" });
+    return ocrWorker;
+  }
+  async function prepImage(file){
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas"); c.width = Math.round(bmp.width*scale); c.height = Math.round(bmp.height*scale);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    return c;
+  }
+  // Local (adaptive) threshold: works for light text on colour boards and dark text on white tags alike.
+  // Returns two black-on-white images: one where bright strokes are ink, one where dark strokes are ink.
+  function binarize(src){
+    const w = src.width, h = src.height, pad = 20;
+    const d = src.getContext("2d").getImageData(0, 0, w, h).data;
+    const Y = new Float32Array(w*h);
+    for(let i = 0, j = 0; i < d.length; i += 4, j++) Y[j] = .299*d[i] + .587*d[i+1] + .114*d[i+2];
+    const W1 = w + 1, I = new Float64Array(W1*(h+1));
+    for(let y = 0; y < h; y++){ let row = 0; for(let x = 0; x < w; x++){ row += Y[y*w+x]; I[(y+1)*W1 + x+1] = I[y*W1 + x+1] + row; } }
+    const r = Math.max(8, Math.round(Math.min(w, h) / 8)), T = 18;
+    const out = [], ctxs = [];
+    for(let k = 0; k < 2; k++){
+      const c = document.createElement("canvas"); c.width = w + pad*2; c.height = h + pad*2;
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+      out.push(c); ctxs.push(g.getImageData(pad, pad, w, h));
+    }
+    const L = ctxs[0].data, D = ctxs[1].data;
+    for(let y = 0; y < h; y++){
+      const y0 = Math.max(0, y-r), y1 = Math.min(h, y+r+1);
+      for(let x = 0; x < w; x++){
+        const x0 = Math.max(0, x-r), x1 = Math.min(w, x+r+1);
+        const m = (I[y1*W1+x1] - I[y0*W1+x1] - I[y1*W1+x0] + I[y0*W1+x0]) / ((y1-y0)*(x1-x0));
+        const v = Y[y*w+x], o = (y*w+x)*4;
+        const lv = v > m + T ? 0 : 255, dv = v < m - T ? 0 : 255;
+        L[o] = L[o+1] = L[o+2] = lv; L[o+3] = 255;
+        D[o] = D[o+1] = D[o+2] = dv; D[o+3] = 255;
+      }
+    }
+    // Remove long ruled lines and box edges, which confuse the reader
+    for(const P of [L, D]){
+      for(let y = 0; y < h; y++){ let k = 0; for(let x = 0; x < w; x++) if(P[(y*w+x)*4] === 0) k++; if(k > w*0.5) for(let x = 0; x < w; x++){ const o = (y*w+x)*4; P[o] = P[o+1] = P[o+2] = 255; } }
+      for(let x = 0; x < w; x++){ let k = 0; for(let y = 0; y < h; y++) if(P[(y*w+x)*4] === 0) k++; if(k > h*0.5) for(let y = 0; y < h; y++){ const o = (y*w+x)*4; P[o] = P[o+1] = P[o+2] = 255; } }
+    }
+    out[0].getContext("2d").putImageData(ctxs[0], pad, pad);
+    out[1].getContext("2d").putImageData(ctxs[1], pad, pad);
+    return out;
+  }
+  const toNum = s => parseFloat(s.replace(/,/g, ""));
+  const okPrice = n => n >= 0.1 && n <= 200000;
+  // Chinese reader: understands 28元, 12.8元/斤 and the item name beside the price
+  async function readZhPrices(img, srcH){
+    const w = await getZhWorker(), { data } = await w.recognize(img);
+    const sure = [], maybe = [];
+    for(const l of (data.lines || [])){
+      const t = tidyZh(l.text), h = l.bbox.y1 - l.bbox.y0;
+      const re = /(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?\s*(元|块)?(?:\s*\/?\s*(公斤|斤|kg))?/gi;
+      let m;
+      while((m = re.exec(t))){
+        const n = toNum(m[1] + (m[2] || "")); if(!okPrice(n)) continue;
+        const name = ((t.slice(0, m.index).match(/[\u4E00-\u9FFF]{2,}/g) || []).pop() || "").slice(0, 20);
+        const unit = m[4] ? (m[4] === "斤" ? "per 500 g" : "per kg") : "";
+        const hit = { n, h, rel: h / srcH, score: h * l.confidence, label: [name, unit].filter(Boolean).join(", ") };
+        if(m[3] ? l.confidence >= 40 : l.confidence >= 80 && !hasZh(t)) sure.push(Object.assign(hit, { yuan: !!m[3] }));
+        else if(/[Y¥￥半关]\s*$/.test(t.slice(0, m.index)) && l.confidence >= 10) maybe.push(Object.assign(hit, { unsure: true }));
+      }
+    }
+    return { sure, maybe };
+  }
+  // The Latin reader is better at ¥128 but mistakes 元 for a digit, so the Chinese reader goes first and wins whenever it sees 元.
+  // Returns [{n, h, rel}] where rel = digit height / image height
+  async function readNumbers(src){
+    const zh = await readZhPrices(src, src.height);
+    let found = zh.sure.filter(f => f.yuan);
+    if(!found.length){
+      const w = await getWorker(), bins = binarize(src);
+      for(const img of bins){
+        const { data } = await w.recognize(img);
+        for(const wd of (data.words || [])){
+          // A price looks like 149 / 149.- / 1,290 / 59.50 / ¥120 — anything else is ignored
+          const t = wd.text.replace(/[¥￥Yy]/g, "").trim();
+          const mm = t.match(/^(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?[.\-–—=]*$/);
+          if(!mm || wd.confidence < 60) continue;
+          const n = toNum(mm[1] + (mm[2] || "")); if(!okPrice(n)) continue;
+          const hh = wd.bbox.y1 - wd.bbox.y0;
+          found.push({ n, h: hh, rel: hh / src.height, score: hh * wd.confidence });
+        }
+      }
+      if(!found.length) found = zh.sure;
+      if(!found.length) for(const img of bins){ found = (await readZhPrices(img, src.height)).sure.filter(f => f.yuan); if(found.length) break; }
+      if(!found.length) found = zh.maybe;
+    }
+    return found.sort((a, b) => b.score - a.score);
+  }
+  async function readOnPhone(file){
+    status("Reading numbers on your phone… (the first time takes a little longer)");
+    try{
+      const found = await readNumbers(await prepImage(file));
+      const seen = new Set(), list = [];
+      for(const f of found){
+        if(seen.has(f.n)) continue;
+        seen.add(f.n); list.push({ label: f.unsure ? "Not sure, check the tag" : f.label || (list.length ? "Other number in photo" : "Largest number in photo"), yuan: f.n });
+      }
+      lastHits = list.slice(0, 6); rerenderHits();
+      status(list.length ? "Pick the right number. If it was misread, tap Fix number." : "No number found. Shoot closer, brighter and straight on.", !list.length);
+    }catch(err){
+      status("The number reader could not load. Check your internet, or use the Type price tab.", true);
+    }
+  }
+
+
+
+  // Translate Chinese text from a photo
+  let trLang = store.get("yk_lang", "en") === "ms" ? "ms" : "en";
+  const trStatus = (t, err) => { $("trStatus").textContent = t; $("trStatus").classList.toggle("err", !!err); };
+  function setLang(l){
+    trLang = l; store.set("yk_lang", l);
+    ["toMs","hToMs"].forEach(id => $(id).setAttribute("aria-pressed", String(l === "ms")));
+    ["toEn","hToEn"].forEach(id => $(id).setAttribute("aria-pressed", String(l === "en")));
+  }
+  $("toMs").onclick = $("hToMs").onclick = () => setLang("ms");
+  $("toEn").onclick = $("hToEn").onclick = () => setLang("en");
+  setLang(trLang);
+  const langName = () => trLang === "en" ? "English" : "Malay (Bahasa Melayu)";
+  function renderTr(rows, zhText){
+    const box = $("trList"); box.textContent = "";
+    rows.forEach(r => {
+      const d = document.createElement("div"); d.className = "tr";
+      const tx = document.createElement("div"); tx.className = "tx"; tx.textContent = r.tr || "—";
+      const th = document.createElement("div"); th.className = "th"; th.textContent = r.th || "";
+      d.append(tx);
+      if(r.en){ const en = document.createElement("div"); en.className = "en"; en.textContent = "English: " + r.en; d.append(en); }
+      d.append(th);
+      const note = foodNote(r.th || "");
+      if(note){ const f = document.createElement("div"); f.className = "fd"; f.textContent = (trLang === "ms" ? "Awas: " : "Note: ") + note; d.append(f); }
+      if(r.yuan > 0){ const px = document.createElement("div"); px.className = "px"; px.textContent = fmtB(r.yuan) + " ≈ " + fmtRM(toRM(r.yuan)); d.append(px); }
+      box.append(d);
+    });
+  }
+  let zhWorker = null;
+  async function getZhWorker(){
+    if(zhWorker) return zhWorker;
+    if(!window.Tesseract) await loadScript(LIB + "tesseract.min.js");
+    zhWorker = await Tesseract.createWorker("chi_sim", 1, OCR);
+    return zhWorker;
+  }
+  const hasZh = t => /[\u4E00-\u9FFF]/.test(t);
+  const tidyZh = t => t.replace(/([\u4E00-\u9FFF])\s+(?=[\u4E00-\u9FFF¥\d])/g, "$1").trim();
+  // Common words, kept in the app for when no translation service can be reached: [Chinese, English, Malay]
+  const WORDS = [
+    ["清真","halal","halal"],["猪肉","pork","daging babi"],["猪","pork","babi"],["牛肉","beef","daging lembu"],["羊肉","lamb","daging kambing"],["鸡肉","chicken","ayam"],["鸡蛋","egg","telur"],["鸡","chicken","ayam"],["鸭","duck","itik"],["鱼","fish","ikan"],["虾","prawn","udang"],["蟹","crab","ketam"],["海鲜","seafood","makanan laut"],["排骨","ribs","tulang rusuk"],["火腿","ham (pork)","ham (babi)"],["培根","bacon (pork)","bakon (babi)"],["腊肉","cured pork","daging babi salai"],["猪油","lard","minyak babi"],["肉","meat (often pork)","daging (selalunya babi)"],
+    ["酒","alcohol","arak"],["啤酒","beer","bir"],["料酒","cooking wine","arak masakan"],["豆腐","tofu","tauhu"],["蔬菜","vegetables","sayur"],["青菜","greens","sayur hijau"],["西红柿","tomato","tomato"],["土豆","potato","kentang"],["茄子","aubergine","terung"],["蘑菇","mushroom","cendawan"],["沙拉","salad","salad"],["素食","vegetarian","vegetarian"],
+    ["拉面","pulled noodles","mi tarik"],["炒饭","fried rice","nasi goreng"],["米饭","rice","nasi"],["面条","noodles","mi"],["炒面","fried noodles","mi goreng"],["饺子","dumplings","ladu"],["包子","steamed bun","pau"],["面包","bread","roti"],["火锅","hotpot","hotpot"],["烧烤","barbecue","barbeku"],["汤","soup","sup"],["辣","spicy","pedas"],["红烧","braised in soy sauce","masak kicap"],["炒","stir-fried","goreng"],["菜单","menu","menu"],["套餐","set meal","set makanan"],
+    ["矿泉水","mineral water","air mineral"],["水果","fruit","buah"],["牛奶","milk","susu"],["咖啡","coffee","kopi"],["奶茶","milk tea","teh susu"],["茶","tea","teh"],["果汁","fruit juice","jus buah"],["热","hot","panas"],["冰","iced","ais"],
+    ["特价","special offer","harga istimewa"],["优惠","discount","diskaun"],["原价","original price","harga asal"],["现价","price now","harga sekarang"],["会员价","member price","harga ahli"],["打折","discount","diskaun"],["买一送一","buy one get one free","beli satu percuma satu"],["免费","free","percuma"],["收银台","cashier","kaunter bayaran"],["斤","500 g","500 g"],["公斤","kg","kg"],["份","portion","hidangan"],
+    ["洗手间","toilet","tandas"],["卫生间","toilet","tandas"],["厕所","toilet","tandas"],["男","men","lelaki"],["女","women","perempuan"],["入口","entrance","pintu masuk"],["出口","exit","pintu keluar"],["地铁站","metro station","stesen metro"],["地铁","metro","metro"],["火车站","railway station","stesen kereta api"],["机场","airport","lapangan terbang"],["公交车","bus","bas"],["出租车","taxi","teksi"],["售票处","ticket office","kaunter tiket"],["门票","entrance ticket","tiket masuk"],["酒店","hotel","hotel"],["餐厅","restaurant","restoran"],["医院","hospital","hospital"],["药店","pharmacy","farmasi"],["超市","supermarket","pasar raya"],["清真寺","mosque","masjid"],["楼","floor","tingkat"],
+    ["今日菜单","today's menu","menu hari ini"],["红烧牛肉面","braised beef noodle soup","mi sup daging lembu masak kicap"],["牛肉面","beef noodles","mi daging lembu"],["红烧排骨","braised pork ribs","tulang rusuk babi masak kicap"],["糖醋排骨","sweet and sour pork ribs","tulang rusuk babi masam manis"],["红烧肉","braised pork belly","perut babi masak kicap"],["回锅肉","twice-cooked pork","daging babi goreng dua kali"],["鱼香肉丝","shredded pork in garlic sauce (no fish)","hirisan daging babi sos bawang putih (tiada ikan)"],["青椒肉丝","shredded pork with green pepper","hirisan daging babi dengan lada hijau"],["肉夹馍","meat sandwich (usually pork)","sandwic daging (biasanya babi)"],["小笼包","soup dumplings (usually pork)","pau kecil berkuah (biasanya babi)"],["麻婆豆腐","mapo tofu (usually with minced meat)","tauhu mapo (biasanya dengan daging cincang)"],["宫保鸡丁","kung pao chicken","ayam kung pao"],["西红柿炒鸡蛋","scrambled eggs with tomato","telur goreng tomato"],["酸辣土豆丝","hot and sour shredded potato","hirisan kentang masam pedas"],["兰州拉面","Lanzhou pulled noodles","mi tarik Lanzhou"],["羊肉串","lamb skewers","sate kambing"],["北京烤鸭","Peking duck","itik panggang Beijing"],["烤鸭","roast duck","itik panggang"],["蛋炒饭","egg fried rice","nasi goreng telur"],["叉烧","char siu (roast pork)","char siu (babi panggang)"],["香肠","sausage (usually pork)","sosej (biasanya babi)"],["肉丝","shredded meat (usually pork)","hirisan daging (biasanya babi)"],["肉末","minced meat (usually pork)","daging cincang (biasanya babi)"],
+    ["扫码支付","scan the QR code to pay","imbas kod QR untuk bayar"],["不收现金","cash not accepted","tidak terima tunai"],["现金","cash","tunai"],["紧急出口","emergency exit","pintu kecemasan"],["电梯","lift","lif"],["禁止拍照","no photos","dilarang mengambil gambar"],["营业中","open","buka"],["休息中","closed for a break","tutup rehat"],
+    ["营业时间","opening hours","waktu operasi"],["请勿吸烟","no smoking","dilarang merokok"],["禁止吸烟","no smoking","dilarang merokok"],["请勿拍照","no photos","dilarang mengambil gambar"],["禁止入内","no entry","dilarang masuk"],["小心地滑","slippery floor","awas, lantai licin"],["小心","caution","awas"],["推","push","tolak"],["拉","pull","tarik"],["多少钱","how much?","berapa harga?"],["谢谢","thank you","terima kasih"],["你好","hello","helo"]
+  ].sort((a, b) => b[0].length - a[0].length);
+  function offlineWords(text){
+    const out = []; let i = 0;
+    while(i < text.length){
+      const w = WORDS.find(x => text.startsWith(x[0], i) && !(/^[推拉男女]$/.test(x[0]) && text.length > 1));
+      if(w){ out.push(trLang === "en" ? w[1] : w[2]); i += w[0].length; } else i++;
+    }
+    return out.length ? "Words found: " + out.join(" · ") : "";
+  }
+  const priceIn = t => { const m = t.match(/[¥￥]\s*(\d+(?:\.\d{1,2})?)/) || t.match(/(\d+(?:\.\d{1,2})?)\s*[元块]/); return m ? Number(m[1]) : 0; };
+  // Translator that runs on the phone: Mozilla's models (Chinese to English, English to Malay) in the Bergamot engine.
+  // The files are downloaded once in parts and kept in this phone's storage; nothing is sent to any translation service.
+  const PACK = {"zh-en":{"lex":[["zh-en.lex.0.gz",4279971],["zh-en.lex.1.gz",463921]],"model":[["zh-en.model.0.gz",6246544],["zh-en.model.1.gz",6332403],["zh-en.model.2.gz",6442858],["zh-en.model.3.gz",6323709],["zh-en.model.4.gz",6634319],["zh-en.model.5.gz",1636395]],"vocab":[["zh-en.vocab.0.gz",731285]]},"en-ms":{"lex":[["en-ms.lex.0.gz",1990961]],"model":[["en-ms.model.0.gz",6435209],["en-ms.model.1.gz",6615432],["en-ms.model.2.gz",302778]],"vocab":[["en-ms.vocab.0.gz",408379]]}};
+  const PACK_CACHE = "yuankira-mt-1", partUrl = f => new URL("mt/" + f, location.href).href;
+  const packParts = Object.values(PACK).flatMap(m => Object.values(m).flat());
+  const packTotal = packParts.reduce((a, p) => a + p[1], 0), mb = b => Math.round(b / 1e6);
+  let packReady = false, packBusy = false;
+  function packText(t, err){ $("packInfo").textContent = t; $("packInfo").classList.toggle("err", !!err); }
+  async function checkPack(){
+    if(window.claude || !window.caches){ $("pack").hidden = true; return; }
+    const c = await caches.open(PACK_CACHE), have = new Set((await c.keys()).map(r => r.url));
+    const left = packParts.filter(p => !have.has(partUrl(p[0]))).reduce((a, p) => a + p[1], 0);
+    packReady = left === 0;
+    $("packBtn").hidden = packReady; $("packBar").hidden = true;
+    $("packBtn").textContent = left < packTotal && left ? "Continue download (" + mb(left) + " MB left)" : "Download translator (" + mb(packTotal) + " MB)";
+    packText(packReady ? "Translator saved on this phone. It works without internet and without Google." : "Download once on Wi-Fi before you travel. After that, translation needs no internet and no Google.");
+  }
+  $("packBtn").onclick = async () => {
+    if(packBusy) return;
+    packBusy = true; $("packBtn").disabled = true; $("packBar").hidden = false;
+    let done = 0;
+    const show = () => { $("packBar").value = done / packTotal; packText("Downloading… " + mb(done) + " of " + mb(packTotal) + " MB. Keep this page open."); };
+    let failed = "";
+    try{
+      if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+      const c = await caches.open(PACK_CACHE);
+      for(const [f, size] of packParts){
+        const u = partUrl(f);
+        if(!(await c.match(u))){
+          const r = await fetch(u); if(!r.ok) throw new Error("http");
+          const b = await r.blob(); if(b.size !== size) throw new Error("size");
+          await c.put(u, new Response(b));
+        }
+        done += size; show();
+      }
+    }catch(e){ failed = e && e.name === "QuotaExceededError" ? "Not enough space on this phone. Free about 100 MB and try again." : "The download stopped. Check your internet and tap Continue download; finished parts are kept."; }
+    packBusy = false; $("packBtn").disabled = false;
+    await checkPack();
+    if(failed) packText(failed, true);
+  };
+  let mtCall = null; const mtLoaded = {};
+  async function packFile(parts){
+    const c = await caches.open(PACK_CACHE);
+    const bufs = await Promise.all(parts.map(async ([f]) => new Response((await c.match(partUrl(f))).body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()));
+    return new Blob(bufs).arrayBuffer();
+  }
+  function startMT(){
+    if(mtCall) return mtCall;
+    const w = new Worker("mt/translator-worker.js"), wait = {}; let n = 0;
+    const call = (name, ...args) => new Promise((ok, bad) => { wait[++n] = [ok, bad]; w.postMessage({ id: n, name, args }); });
+    w.onmessage = ({ data: d }) => { const p = wait[d.id]; delete wait[d.id]; d.error ? p[1](new Error(d.error.message)) : p[0](d.result); };
+    w.onerror = () => { Object.values(wait).forEach(p => p[1](new Error("worker"))); mtCall = null; Object.keys(mtLoaded).forEach(k => delete mtLoaded[k]); };
+    return mtCall = call("initialize", { cacheSize: 0 }).then(() => call).catch(e => { mtCall = null; throw e; });
+  }
+  async function mt(pair, text){
+    const call = await startMT(), [from, to] = pair.split("-"), f = PACK[pair];
+    if(!mtLoaded[pair]) mtLoaded[pair] = (async () => call("loadTranslationModel", { from, to }, {
+      model: await packFile(f.model), shortlist: await packFile(f.lex), vocabs: [await packFile(f.vocab)], config: { "gemm-precision": "int8shiftAlphaAll" } }))().catch(e => { delete mtLoaded[pair]; throw e; });
+    await mtLoaded[pair];
+    const r = await call("translate", { models: [{ from, to }], texts: [{ text, html: false }] });
+    return r[0].target.text.trim();
+  }
+  const dict = (t, en) => { const w = WORDS.find(x => x[0] === t); return w ? (en ? w[1] : w[2]) : ""; };
+  const NUM = "一二三四五六七八九十";
+  // Known phrases and dish names first (a general translator gets those wrong), then the translator. Returns { tr, en }
+  async function translateLine(text){
+    const t = text.replace(/[¥￥]?\s*\d+(?:\.\d{1,2})?\s*[元块]\s*(?:\/\s*(?:份|斤|公斤|个|杯|碗))?/g, "").replace(/[¥￥]\s*\d+(?:\.\d{1,2})?/g, "").trim() || text;
+    const key = t.replace(/[\s，。！？：:!?.·]/g, ""), en = dict(key, true);
+    if(en) return { tr: dict(key, trLang === "en"), en };
+    const fl = key.match(/^(.+?)在([一二三四五六七八九十]|\d{1,2})楼$/);
+    if(fl && dict(fl[1], true)){
+      const n = NUM.indexOf(fl[2]) + 1 || Number(fl[2]), e = dict(fl[1], true) + " is on floor " + n;
+      return { tr: trLang === "en" ? e : dict(fl[1], false) + " di tingkat " + n, en: e };
+    }
+    if(!packReady) throw new Error("nopack");
+    const e = await mt("zh-en", t);
+    return { tr: trLang === "en" ? e : await mt("en-ms", e), en: e };
+  }
+  // Point out pork and alcohol, which a loose translation can hide. In Chinese, plain "meat" normally means pork.
+  function foodNote(t){
+    const pork = /猪|火腿|培根|腊肉|腊肠|叉烧|午餐肉|五花|里脊/.test(t) || /(^|[^牛羊鸡鸭鱼兔驴])(排骨|肉丝|肉末|肉片|香肠)/.test(t) || /红烧肉|回锅肉/.test(t);
+    const wine = /酒(?!店|楼|家|吧)/.test(t);
+    const ms = trLang === "ms";
+    return [pork && (ms ? "babi (atau biasanya babi)" : "pork (or usually pork)"), wine && (ms ? "arak" : "alcohol")].filter(Boolean).join(", ");
+  }
+  async function translateOnPhone(file){
+    trStatus("Reading Chinese text… (the first time takes 20–40 seconds)");
+    let lines = [];
+    try{
+      const w = await getZhWorker();
+      const bmp = await createImageBitmap(file);
+      const scale = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement("canvas"); c.width = Math.round(bmp.width*scale); c.height = Math.round(bmp.height*scale);
+      c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+      // Try the photo as it is and two cleaned-up versions, and keep whichever reads best
+      let bestScore = 0;
+      for(const img of [c, ...binarize(c)]){
+        const { data } = await w.recognize(img);
+        const got = (data.lines || []).filter(l => l.confidence > 30).map(l => ({ t: tidyZh(l.text), c: l.confidence })).filter(x => hasZh(x.t) && x.t.length > 1);
+        const score = got.reduce((a, x) => a + (x.t.match(/[一-鿿]/g) || []).length * x.c, 0);
+        if(score > bestScore * 1.1){ bestScore = score; lines = got.map(x => x.t).slice(0, 20); }
+      }
+    }catch(e){ trStatus("The Chinese reader could not load. Check your internet and try again.", true); return; }
+    if(!lines.length){ renderTr([], ""); trStatus("No Chinese text found. Shoot closer and in better light.", true); return; }
+    const all = lines.join("\n");
+    const rows = lines.map(th => ({ th, tr: "…", yuan: priceIn(th) })); renderTr(rows, all);
+    trStatus("Translating " + lines.length + " line(s)…");
+    let fails = 0;
+    await Promise.all(rows.map(async row => {
+      try{ const x = await translateLine(row.th); row.tr = x.tr; row.en = trLang === "ms" && x.en !== x.tr ? x.en : ""; }catch(e){ row.tr = offlineWords(row.th) || "(not translated)"; fails++; }
+      renderTr(rows, all);
+    }));
+    trStatus(!fails ? "Done, translated on this phone. It can make mistakes, so ask before you eat if an ingredient matters to you."
+      : packReady ? "Some lines could not be translated. Close other apps and try again."
+      : "Only common words are shown. Tap Download translator above for full sentences.", fails === rows.length);
+  }
+  $("trPhoto").addEventListener("change", async e => {
+    const f = e.target.files && e.target.files[0];
+    if(!f) return;
+    $("trPreview").src = URL.createObjectURL(f); $("trPreview").hidden = false;
+    renderTr([], "");
+    if(!sample){ await translateOnPhone(f); e.target.value = ""; return; }
+    trStatus("Reading and translating…");
+    try{
+      const res = await sample.json(
+        "This photo was taken in China. Read all the Chinese text in it (menus, signs, labels, notices) and translate each line or item into " + langName() + ". " +
+        'Reply with only a JSON object: {"lines":[{"zh":"original Chinese text","translation":"natural translation","yuan":number or null}]}. ' +
+        "Keep the order as it appears. For food, translate the dish meaningfully (e.g. what it is) rather than literally. If a line shows a price, put the number in yuan. If there is no Chinese text, reply {\"lines\":[]}.",
+        { images: f }
+      );
+      const rows = (res && Array.isArray(res.lines) ? res.lines : []).slice(0, 30)
+        .map(l => ({ th: String(l.zh || ""), tr: String(l.translation || ""), yuan: Number(l.yuan) || 0 }));
+      renderTr(rows, rows.map(r => r.th).join("\n"));
+      trStatus(rows.length ? "Done. " + rows.length + " line(s) translated." : "No Chinese text found. Move closer.", !rows.length);
+    }catch(err){
+      if(err && (err.code === "not_granted" || err.code === "sampling_disabled" || err.code === "images_unavailable")){ sample = null; await translateOnPhone(f); }
+      else trStatus(msgFor(err && err.code), true);
+    }
+    e.target.value = "";
+  });
+
+
+  // Listen to spoken Chinese, write it down and translate
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const hearStatus = (t, err) => { $("hearStatus").textContent = t; $("hearStatus").classList.toggle("err", !!err); };
+  const PUBLIC_URL = "ellyelias.github.io/bahtkira/yuankira";
+  let rec = null, listening = false, wantListen = false;
+  const heard = [];
+  function renderHeard(){
+    const box = $("hearList"); box.textContent = "";
+    heard.slice().reverse().forEach(r => {
+      const d = document.createElement("div"); d.className = "tr";
+      const tx = document.createElement("div"); tx.className = "tx"; tx.textContent = r.tr;
+      const th = document.createElement("div"); th.className = "th"; th.textContent = r.th;
+      d.append(tx, th); box.append(d);
+    });
+    $("hearClear").hidden = heard.length === 0;
+  }
+  $("hearClear").onclick = () => { heard.length = 0; renderHeard(); };
+  async function translateText(th){
+    if(sample){
+      try{ const { text } = await sample("Translate this spoken Mandarin Chinese into natural " + langName() + ". Reply with only the translation.\n\n" + th, { modelTier: "quick" }); return text.trim(); }catch(e){}
+    }
+    return (await translateLine(th)).tr;
+  }
+  function setMic(on){
+    listening = on;
+    $("micBtn").setAttribute("aria-pressed", String(on));
+    $("micLbl").textContent = on ? "Listening… tap to stop" : "Tap to start listening";
+  }
+  function startRec(){
+    rec = new SR();
+    rec.lang = "zh-CN"; rec.interimResults = true; rec.continuous = true; rec.maxAlternatives = 1;
+    rec.onstart = () => { setMic(true); hearStatus("Listening. Ask them to speak clearly, close to the phone."); };
+    rec.onresult = ev => {
+      let interim = "";
+      for(let i = ev.resultIndex; i < ev.results.length; i++){
+        const r = ev.results[i], t = r[0].transcript.trim();
+        if(r.isFinal && t){
+          const row = { th: t, tr: "Translating…" }; heard.push(row); renderHeard();
+          translateText(t).then(x => { row.tr = x; }).catch(() => { row.tr = offlineWords(t) || (packReady ? "(could not translate, try again)" : "(download the translator in the Translate tab)"); }).finally(renderHeard);
+        } else interim += t;
+      }
+      $("liveZh").textContent = interim; $("liveZh").hidden = !interim;
+    };
+    rec.onerror = ev => {
+      if(ev.error === "not-allowed" || ev.error === "service-not-allowed"){
+        wantListen = false;
+        hearStatus(window.claude ? "The microphone is not allowed inside Claude. Open " + PUBLIC_URL + " in Chrome to use Listen." : "Microphone blocked. Tap the lock icon in Chrome's address bar and allow Microphone.", true);
+      } else if(ev.error === "network"){ wantListen = false; hearStatus("Your browser needs the internet to hear speech, and in Chrome that service is Google. On Chinese Wi-Fi, take a photo of the text instead.", true); }
+      else if(ev.error === "language-not-supported"){ wantListen = false; hearStatus("This phone does not support Chinese speech recognition yet.", true); }
+    };
+    rec.onend = () => {
+      $("liveZh").hidden = true;
+      if(wantListen){ try{ rec.start(); return; }catch(e){} }
+      setMic(false);
+      if(!$("hearStatus").classList.contains("err")) hearStatus(heard.length ? "Stopped. Tap again to keep listening." : "No speech heard. Tap and try again.");
+    };
+    rec.start();
+  }
+  $("micBtn").onclick = () => {
+    if(!SR){ hearStatus("This browser does not support speech recognition. Open " + PUBLIC_URL + " in Chrome on Android.", true); return; }
+    if(listening){ wantListen = false; try{ rec.stop(); }catch(e){} return; }
+    wantListen = true; hearStatus("Starting microphone…");
+    try{ startRec(); }catch(e){ wantListen = false; hearStatus("The microphone could not start. Try again.", true); }
+  };
+
+
+  // Live camera: read the price inside the gold box and convert it continuously
+  let camStream = null, camTimer = null, camBusy = false, camLast = null, camLocked = null, camSeen = 0, digiZoom = 1, hwZoom = null;
+  const camText = (b, r, guess) => { $("camB").textContent = b; $("camR").textContent = r; $("camRead").classList.toggle("guess", !!guess); };
+  function setupZoom(){
+    const track = camStream && camStream.getVideoTracks()[0];
+    const caps = track && track.getCapabilities ? track.getCapabilities() : {};
+    const zr = $("zoom");
+    if(caps.zoom && caps.zoom.max > caps.zoom.min){
+      hwZoom = track;
+      zr.min = caps.zoom.min; zr.max = Math.min(caps.zoom.max, 8); zr.step = caps.zoom.step || 0.1;
+      zr.value = Math.min(Math.max(2, caps.zoom.min), zr.max);
+    } else { hwZoom = null; zr.min = 1; zr.max = 4; zr.step = 0.1; zr.value = 2; }
+    $("zoomBox").hidden = false;
+    applyZoom();
+  }
+  function applyZoom(){
+    const v = Number($("zoom").value);
+    $("zoomVal").textContent = v.toFixed(1) + "×";
+    camSeen = 0; camLast = null;
+    if(hwZoom){ digiZoom = 1; $("camVideo").style.transform = ""; hwZoom.applyConstraints({ advanced: [{ zoom: v }] }).catch(() => {}); }
+    else { digiZoom = v; $("camVideo").style.transform = "scale(" + v + ")"; }
+  }
+  $("zoom").addEventListener("input", applyZoom);
+  $("zoomIn").onclick = () => { const z = $("zoom"); z.value = Math.min(Number(z.max), Number(z.value) + 0.5); applyZoom(); };
+  $("zoomOut").onclick = () => { const z = $("zoom"); z.value = Math.max(Number(z.min), Number(z.value) - 0.5); applyZoom(); };
+  function stopCam(){
+    clearInterval(camTimer); camTimer = null;
+    if(camStream){ camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+    $("cam").hidden = true; $("camActions").hidden = true; $("zoomBox").hidden = true; $("camBtn").hidden = false;
+  }
+  function grabBox(){
+    const v = $("camVideo"), vw = v.videoWidth, vh = v.videoHeight;
+    if(!vw || !vh) return null;
+    // Map the on-screen box (object-fit: cover) back to video pixels
+    const box = $("cam").getBoundingClientRect();
+    const sc = Math.max(box.width / vw, box.height / vh);
+    const ox = (vw*sc - box.width) / 2, oy = (vh*sc - box.height) / 2;
+    const z = digiZoom, cx = box.width/2, cy = box.height/2;
+    const toV = (px, py) => [((px - cx)/z + cx + ox) / sc, ((py - cy)/z + cy + oy) / sc];
+    const [sx, sy] = toV(box.width*0.10, box.height*0.32);
+    const [ex, ey] = toV(box.width*0.90, box.height*0.60);
+    const sw = ex - sx, sh = ey - sy;
+    const scale = Math.min(3, 800 / sw);
+    const c = document.createElement("canvas"); c.width = Math.round(sw*scale); c.height = Math.round(sh*scale);
+    c.getContext("2d").drawImage(v, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    return c;
+  }
+  async function camTick(){
+    if(camBusy || !camStream) return;
+    const c = grabBox(); if(!c) return;
+    camBusy = true;
+    try{
+      const found = await readNumbers(c);
+      const best = found[0] && !found[0].unsure ? found[0] : null;
+      if(!camStream) return;
+      const small = best && best.rel < 0.12;
+      $("camHint").hidden = !small && !!best;
+      $("camHint").textContent = best ? "Too far — zoom in or move closer" : "Fit the price inside the gold box";
+      if(best && !small){
+        camSeen = camLast === best.n ? camSeen + 1 : 1;
+        camLast = best.n;
+        if(camSeen >= 3){ camLocked = best.n; camText(fmtB(best.n), fmtRM(toRM(best.n)), false); $("camAdd").disabled = false; }
+        else if(camLocked === null || camLocked !== best.n) { if(camLocked === null) camText(fmtB(best.n) + "?", fmtRM(toRM(best.n)), true); }
+      } else { camLast = null; camSeen = 0; }
+    }catch(e){
+      stopCam(); status("The number reader could not load. Check your internet, or take a photo instead.", true);
+    }finally{ camBusy = false; }
+  }
+  $("camBtn").onclick = async () => {
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ status("Live camera is not supported here. Take a photo instead.", true); return; }
+    status("Starting camera…");
+    try{
+      camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1920 } }, audio: false });
+    }catch(e){
+      camStream = null;
+      status(window.claude ? "The live camera only works in the browser version: " + PUBLIC_URL + ". Here, take a photo instead." : "Camera blocked. Allow the camera for this site in Chrome, or take a photo instead.", true);
+      return;
+    }
+    $("camVideo").srcObject = camStream;
+    $("cam").hidden = false; $("camActions").hidden = false; $("camBtn").hidden = true;
+    camLast = null; camLocked = null; $("camAdd").disabled = true; camText("Point at a price", "RM —", true);
+    status("Fit the price inside the gold box and hold steady. If it is far away, use Zoom.");
+    setupZoom();
+    getZhWorker().then(getWorker).catch(() => {});
+    camTimer = setInterval(camTick, 700);
+  };
+  $("camStop").onclick = () => { stopCam(); status("Camera stopped."); };
+  $("camAdd").onclick = () => { if(camLocked){ addItem(camLocked, ""); $("camAdd").textContent = "Added ✓"; setTimeout(() => { $("camAdd").textContent = "Add to list"; }, 1200); camLocked = null; camLast = null; camSeen = 0; $("camAdd").disabled = true; camText("Point at the next price", "RM —", true); } };
+  document.addEventListener("visibilitychange", () => { if(document.hidden && camStream) stopCam(); });
+  ["tabType","tabTr","tabHear"].forEach(id => $(id).addEventListener("click", () => { if(camStream) stopCam(); }));
+
+  // Keep the whole app on the phone so typing and scanning work with no internet
+  if("serviceWorker" in navigator && !window.claude && (location.protocol === "https:" || location.hostname === "localhost")){
+    navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready)
+      .then(() => { $("offline").textContent = "Saved on this phone. Typing and scanning work without internet."; }).catch(() => {});
+  }
+
+  checkPack().catch(() => {});
+  renderRate(); calc(); renderList();
+})();
+</script>
+
+</body>
+</html>
